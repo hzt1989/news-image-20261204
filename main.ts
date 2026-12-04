@@ -1,38 +1,26 @@
-// news-image-20261204 entry (Node 22, standard library only).
+// Copy the rendered front page (entry.png) into the folder make.fun
+// expects. Only the Node standard library is used.
 //
-// The entry is the PNG beside this file: a newspaper-style infographic
-// summing up Friday 4 December 2026 in six stories. This program copies
-// it to the output directory so the grader can judge it.
-//
-// Run it locally with:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-
-import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+// The destination is $MAKEFUN_OUTPUT_DIR when set, otherwise ./out
+// next to this file. The file is copied byte for byte, so the output
+// is identical on every run.
+import { copyFile, mkdir, stat } from "node:fs/promises";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const source = join(here, "entry.png");
+const scriptDir = path.dirname(fileURLToPath(import.meta.url));
+const source = path.join(scriptDir, "entry.png");
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? path.join(scriptDir, "out");
+const target = path.join(outDir, "entry.png");
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "./out";
-const target = join(outDir, "entry.png");
-
-if (!existsSync(source)) {
-  console.error(`entry.png not found next to main.ts (${source})`);
-  process.exit(1);
+async function main(): Promise<void> {
+  await mkdir(outDir, { recursive: true });
+  await copyFile(source, target);
+  const info = await stat(target);
+  console.log(`copied entry.png -> ${target} (${info.size} bytes)`);
 }
 
-mkdirSync(outDir, { recursive: true });
-copyFileSync(source, target);
-
-// The copy must be byte-identical to the source, so a second run of this
-// program always writes the same bytes the gate judges.
-const copied = statSync(target).size;
-const original = statSync(source).size;
-if (copied !== original) {
-  console.error(`copy mismatch: ${copied} bytes copied, ${original} in source`);
+main().catch((error: unknown) => {
+  console.error(error);
   process.exit(1);
-}
-
-const bytes = copied;
-console.log(`wrote ${target} (${bytes} bytes)`);
+});
